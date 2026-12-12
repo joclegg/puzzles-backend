@@ -27,6 +27,8 @@ create table public.results (
   puzzle_id text not null,
   time_ms integer not null check (time_ms > 0),
   moves integer check (moves >= 0),
+  hints integer check (hints >= 0),
+  mistakes integer check (mistakes >= 0),
   completed_at timestamptz not null default now(),
   primary key (user_id, game, puzzle_id)
 );
@@ -168,3 +170,26 @@ as $$
 $$;
 
 grant execute on function public.new_friend_code() to authenticated;
+
+-- Fills in the counts a result went up without, from apps that didn't send
+-- them yet. Security definer because clients can't update results; it only
+-- ever fills empty counts on the caller's own rows, never the time.
+create function public.fill_results(rows jsonb)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.results r
+  set moves = coalesce(r.moves, (x->>'moves')::integer),
+      hints = coalesce(r.hints, (x->>'hints')::integer),
+      mistakes = coalesce(r.mistakes, (x->>'mistakes')::integer)
+  from jsonb_array_elements(rows) x
+  where r.user_id = (select auth.uid())
+    and r.game = x->>'game'
+    and r.puzzle_id = x->>'puzzle_id'
+    and (r.moves is null or r.hints is null or r.mistakes is null);
+$$;
+
+revoke execute on function public.fill_results(jsonb) from public, anon;
+grant execute on function public.fill_results(jsonb) to authenticated;

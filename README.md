@@ -17,13 +17,14 @@ The whole backend is a database schema. The apps talk to the tables directly thr
 
 - `profiles`: a signed-in player's display name and `friend_code`, the code in their invite links. Each player creates their own and can rename it.
 - `friendships`: one row each way per pair of friends, written only by `add_friend` and `remove_friend`.
-- `results`: the first solve of each daily (`game`, `puzzle_id` such as `daily_2026-12-12_easy`, `time_ms`, `moves`). Players see their own, and a friend's only once they have solved the same puzzle, so nothing is spoiled.
+- `results`: the first solve of each daily (`game`, `puzzle_id` such as `daily_2026-12-12_easy`, `time_ms`, and `moves`, `hints` and `mistakes` where the game counts them). Players see their own, and a friend's only once they have solved the same puzzle, so nothing is spoiled.
 - Nobody but a player and their friends can read any of it. Deleting an account deletes all three, so the player leaves their friends' boards and their invite links stop working.
 
 ## Functions
 
 - `add_friend(code)`: makes the caller and the owner of the invite code friends, both ways, and returns the friend's id and name.
 - `remove_friend(friend)`: ends a friendship, both ways.
+- `fill_results(rows)`: fills in the moves, hints and mistakes a result of the caller's went up without, never the time.
 - `new_friend_code()`: gives the caller a new invite code, so old invite links stop working.
 - `has_solved(game, puzzle_id)`: whether the caller has solved a daily; used by the `results` policy.
 
