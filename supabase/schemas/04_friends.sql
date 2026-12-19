@@ -62,39 +62,15 @@ create policy "Own friendships" on public.friendships
   for select to authenticated
   using ((select auth.uid()) = user_id);
 
--- Whether the caller has solved a daily, for the results policy. Security
--- definer because a policy on results can't read results without recursing;
--- it only ever reads the caller's own rows.
-create function public.has_solved(game text, puzzle_id text)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1 from public.results r
-    where r.user_id = (select auth.uid())
-      and r.game = has_solved.game
-      and r.puzzle_id = has_solved.puzzle_id
-  );
-$$;
-
-revoke execute on function public.has_solved(text, text) from public, anon;
-grant execute on function public.has_solved(text, text) to authenticated;
-
--- A friend's time shows only once the player has solved the same puzzle,
--- so nothing is spoiled.
-create policy "Own and friends' solved results" on public.results
+-- A friend's times show straight away, whether or not the player has
+-- solved the same puzzle yet.
+create policy "Own and friends' results" on public.results
   for select to authenticated
   using (
     (select auth.uid()) = user_id
-    or (
-      exists (
-        select 1 from public.friendships f
-        where f.user_id = (select auth.uid()) and f.friend_id = results.user_id
-      )
-      and public.has_solved(results.game, results.puzzle_id)
+    or exists (
+      select 1 from public.friendships f
+      where f.user_id = (select auth.uid()) and f.friend_id = results.user_id
     )
   );
 
